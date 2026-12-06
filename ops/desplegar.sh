@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+COMPONENTE=$1
+VERSION=$2
+PAQUETE=$(realpath "$3")
+ENSAMBLADO=$4
+PUERTO=$5
+SALUD=$6
+
+BASE=$HOME/wsm-prod/$COMPONENTE
+DOTNET=$HOME/.dotnet/dotnet
+export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
+mkdir -p "$BASE"
+
+parar() {
+  if [ -f "$BASE/pid" ] && kill -0 "$(cat "$BASE/pid")" 2> /dev/null; then
+    kill "$(cat "$BASE/pid")"
+    while kill -0 "$(cat "$BASE/pid")" 2> /dev/null; do sleep 1; done
+  fi
+  rm -f "$BASE/pid"
+}
+
+arrancar() {
+  RUNNER_TRACKING_ID="" nohup "$DOTNET" "$BASE/actual/$ENSAMBLADO.dll" --urls "http://127.0.0.1:$PUERTO" \
+    > "$BASE/servicio.log" 2>&1 &
+  echo $! > "$BASE/pid"
+}
+
+responde() {
+  python3 - "http://127.0.0.1:$PUERTO$SALUD" <<'EOF'
+import sys, time, urllib.request
+for _ in range(30):
+    try:
+        if urllib.request.urlopen(sys.argv[1], timeout=2).status == 200:
+            sys.exit(0)
+    except Exception:
+        pass
+    time.sleep(1)
+sys.exit(1)
+EOF
+}
+
+echo "Desplegando $COMPONENTE $VERSION en el puerto $PUERTO"
+parar
+rm -rf "$BASE/anterior"
+[ -d "$BASE/actual" ] && mv "$BASE/actual" "$BASE/anterior"
+mkdir "$BASE/actual"
+tar xzf "$PAQUETE" -C "$BASE/actual"
+echo "$VERSION" > "$BASE/actual/VERSION"
+(cd "$BASE/actual" && arrancar)
+
+if responde; then
+  echo "Smoke test correcto: $SALUD responde 200"
+  exit 0
+fi
+
+echo "::error::Smoke test fallido en $COMPONENTE $VERSION"
+parar
+if [ -d "$BASE/anterior" ]; then
+  rm -rf "$BASE/fallida" && mv "$BASE/actual" "$BASE/fallida" && mv "$BASE/anterior" "$BASE/actual"
+  (cd "$BASE/actual" && arrancar)
+  responde && echo "Rollback automático a $(cat "$BASE/actual/VERSION")"
+fi
+exit 1
