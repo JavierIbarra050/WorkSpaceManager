@@ -1,0 +1,28 @@
+name: identity
+
+on:
+  push:
+    branches: [master, develop, "feature/**"]
+    paths:
+      - "WorkSpaceManager_FullStack/src/Services/Identity/**"
+      - "WorkSpaceManager_FullStack/src/Shared/**"
+      - "WorkSpaceManager_FullStack/tests/*IdentityService*/**"
+      - ".github/workflows/identity.yml"
+      - ".github/workflows/servicio-dotnet.yml"
+  pull_request:
+    branches: [master, develop]
+    paths:
+      - "WorkSpaceManager_FullStack/src/Services/Identity/**"
+      - "WorkSpaceManager_FullStack/src/Shared/**"
+      - "WorkSpaceManager_FullStack/tests/*IdentityService*/**"
+      - ".github/workflows/identity.yml"
+      - ".github/workflows/servicio-dotnet.yml"
+
+jobs:
+  ci:
+    uses: ./.github/workflows/servicio-dotnet.yml
+    with:
+      componente: identity
+      carpeta: WorkSpaceManager_FullStack/src/Services/Identity
+      tests-unitarios: "WorkSpaceManager_FullStack/tests/IdentityService.UnitTests"
+      tests-integracion: "WorkSpaceManager_FullStack/tests/IdentityService.IntegrationTests"
