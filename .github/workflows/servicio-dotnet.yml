@@ -1,0 +1,95 @@
+name: servicio-dotnet
+
+on:
+  workflow_call:
+    inputs:
+      componente:
+        type: string
+        required: true
+      carpeta:
+        type: string
+        required: true
+      tests-unitarios:
+        type: string
+        default: ""
+      tests-integracion:
+        type: string
+        default: ""
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  compilacion:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build ${{ inputs.carpeta }} -c Release
+
+  dependencias-vulnerables:
+    needs: compilacion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet restore ${{ inputs.carpeta }}
+      - name: Buscar paquetes con vulnerabilidades conocidas
+        run: |
+          dotnet list ${{ inputs.carpeta }} package --vulnerable --include-transitive | tee vulnerables.txt
+          if grep -q "has the following vulnerable packages" vulnerables.txt; then
+            echo "::error::${{ inputs.componente }} usa paquetes con vulnerabilidades conocidas"
+            exit 1
+          fi
+
+  pruebas-unitarias:
+    if: inputs.tests-unitarios != ''
+    needs: compilacion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test ${{ inputs.tests-unitarios }} -c Release --logger "trx;LogFileName=unitarias.trx" --collect:"XPlat Code Coverage" --results-directory resultados
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.componente }}-pruebas-unitarias
+          path: resultados
+
+  pruebas-integracion:
+    if: inputs.tests-integracion != ''
+    needs: compilacion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet test ${{ inputs.tests-integracion }} -c Release --logger "trx;LogFileName=integracion.trx" --results-directory resultados
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.componente }}-pruebas-integracion
+          path: resultados
+
+  sbom:
+    needs: compilacion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build ${{ inputs.carpeta }} -c Release
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: ${{ inputs.carpeta }}
+          format: spdx-json
+          artifact-name: ${{ inputs.componente }}.spdx.json
