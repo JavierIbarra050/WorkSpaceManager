@@ -1,0 +1,57 @@
+name: seguridad
+
+on:
+  push:
+    branches: [master, develop, "feature/**"]
+  pull_request:
+    branches: [master, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  secretos:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.21.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Instalar gitleaks
+        run: |
+          wget -q https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
+          tar xzf gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz gitleaks
+      - name: Buscar secretos nuevos respecto a la baseline
+        run: |
+          if [ -f .gitleaks-baseline.json ]; then
+            ./gitleaks git --redact --baseline-path .gitleaks-baseline.json --report-path gitleaks.json -v
+          else
+            ./gitleaks git --redact --report-path gitleaks.json -v
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gitleaks
+          path: gitleaks.json
+
+  code-churn:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: bash ops/churn.sh 30 | tee churn.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: code-churn
+          path: churn.md
+
+  revision-dependencias:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
