@@ -1,0 +1,31 @@
+name: dora
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: read
+
+jobs:
+  metricas:
+    runs-on: [self-hosted, wsm-prod]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ops
+      - name: Calcular las métricas DORA desde GitHub y Jira
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JIRA_URL: ${{ vars.JIRA_URL }}
+          JIRA_EMAIL: ${{ vars.JIRA_EMAIL }}
+          JIRA_PROJECT: ${{ vars.JIRA_PROJECT }}
+          JIRA_TOKEN: ${{ secrets.JIRA_TOKEN }}
+          DESDE: ${{ vars.DORA_DESDE }}
+        run: python3 ops/dora.py --repo "$GITHUB_REPOSITORY" --desde "$DESDE" | tee dora.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dora
+          path: dora.md
