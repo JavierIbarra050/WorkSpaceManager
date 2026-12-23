@@ -33,7 +33,7 @@ jobs:
       - run: dotnet tool install --global dotnet-sonarscanner
       - name: Cobertura de los scripts de ops
         run: |
-          pip install --quiet --only-binary :all: coverage==7.6.10
+          pip install --quiet --only-binary :all: coverage==7.18.0
           coverage run --source=ops -m unittest discover -s ops
           coverage xml
       - name: Análisis estático, clean code y quality gate
