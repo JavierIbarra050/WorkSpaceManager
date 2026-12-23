@@ -53,8 +53,8 @@ jobs:
       - name: Cobertura de la WebApp
         working-directory: WorkSpaceManager_FullStack/src/WebApp
         run: |
-          npm ci
-          npx vitest run --coverage
+          npm ci --ignore-scripts
+          npm run test:coverage
       - name: Análisis estático, clean code y quality gate
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
