@@ -97,5 +97,45 @@ class Mttr(unittest.TestCase):
         self.assertEqual([6.0, None], [f["minutos"] for f in filas])
 
 
+class InformeCompleto(unittest.TestCase):
+    def test_junta_los_datos_de_github_y_de_jira(self):
+        def github(ruta, **parametros):
+            if ruta.endswith("/deployments"):
+                return [
+                    {"id": 1, "created_at": "2026-12-07T12:00:00Z", "ref": "audit/v1.0.0",
+                     "payload": {"componente": "audit", "version": "1.0.0"}},
+                    {"id": 2, "created_at": "2026-12-01T12:00:00Z"},
+                    {"id": 3, "created_at": "2026-12-07T13:00:00Z"},
+                ]
+            if ruta.endswith("/1/statuses"):
+                return [{"state": "success", "created_at": "2026-12-07T12:30:00Z"}, {"state": "in_progress"}]
+            if ruta.endswith("/3/statuses"):
+                return [{"state": "in_progress"}]
+            return [{"sha": "a", "commit": {"author": {"date": "2026-12-07T10:00:00Z"}}}]
+
+        def buscar(jql, campos):
+            if "labels = incidente" not in jql:
+                return []
+            return [{"key": "WSM-20", "fields": {
+                "summary": "Caída", "created": "2026-12-07T10:00:00.000+0000",
+                "resolutiondate": "2026-12-07T10:06:00.000+0000", "status": {"statusCategory": {"key": "done"}},
+            }}]
+
+        salida = io.StringIO()
+        with (
+            patch("sys.argv", ["dora.py", "--repo", "usuario/repo", "--desde", "2026-12-06"]),
+            patch.object(dora, "github", github),
+            patch.object(dora.jira, "buscar", buscar),
+            contextlib.redirect_stdout(salida),
+        ):
+            dora.main()
+
+        informe = salida.getvalue()
+        self.assertIn("1 despliegues correctos", informe)
+        self.assertIn("| Lead time for changes (mediana) | 2.5 h |", informe)
+        self.assertIn("| MTTR (media) | 6.0 min (1 incidentes resueltos) |", informe)
+        self.assertIn("| WSM-20 | Caída | 07/12 10:00 | 07/12 10:06 | 6.0 |", informe)
+
+
 if __name__ == "__main__":
     unittest.main()

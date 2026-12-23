@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Probar el cálculo de las métricas DORA
+      - name: Probar los scripts de Python
         run: python3 -m unittest discover -s ops -v
       - name: Revisar los scripts de shell
         run: shellcheck ops/*.sh
