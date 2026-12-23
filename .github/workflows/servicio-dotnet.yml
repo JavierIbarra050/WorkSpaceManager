@@ -125,4 +125,4 @@ jobs:
         run: |
           dotnet publish "base/$CARPETA" -c Release -o "$RUNNER_TEMP/anterior"
           "$SYFT" scan "dir:$RUNNER_TEMP/anterior" -o "spdx-json=$RUNNER_TEMP/anterior.spdx.json"
-          python3 ops/sbom_diff.py "$COMPONENTE" "$RUNNER_TEMP/anterior.spdx.json" "$COMPONENTE.spdx.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -s . "$RUNNER_TEMP/anterior.spdx.json" "$COMPONENTE.spdx.json" | python3 ops/sbom_diff.py "$COMPONENTE" | tee -a "$GITHUB_STEP_SUMMARY"
