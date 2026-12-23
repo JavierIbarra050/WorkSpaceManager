@@ -28,6 +28,9 @@ jobs:
   seguridad:
     uses: ./.github/workflows/seguridad.yml
 
+  scripts:
+    uses: ./.github/workflows/scripts.yml
+
   calidad:
     needs: cambios
     if: github.base_ref == 'develop' && needs.cambios.outputs.componentes != '[]'
@@ -66,7 +69,7 @@ jobs:
 
   puerta:
     if: always()
-    needs: [cambios, seguridad, calidad, identity, audit, apigateway, booking, space, webapp]
+    needs: [cambios, seguridad, scripts, calidad, identity, audit, apigateway, booking, space, webapp]
     runs-on: ubuntu-latest
     steps:
       - name: Exigir que no haya fallado ningún control

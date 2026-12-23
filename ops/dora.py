@@ -27,6 +27,16 @@ def github(ruta, **parametros):
         return json.loads(respuesta.read())
 
 
+def github_todas(ruta, **parametros):
+    elementos, pagina = [], 1
+    while True:
+        tanda = github(ruta, per_page=100, page=pagina, **parametros)
+        elementos += tanda
+        if len(tanda) < 100:
+            return elementos
+        pagina += 1
+
+
 def fecha(texto):
     return datetime.fromisoformat(texto.replace("Z", "+00:00"))
 
@@ -37,7 +47,7 @@ def horas(delta):
 
 def despliegues(repo, desde):
     resultado = []
-    for d in github(f"/repos/{repo}/deployments", environment="production", per_page=100):
+    for d in github_todas(f"/repos/{repo}/deployments", environment="production"):
         if fecha(d["created_at"]) < desde:
             continue
         estados = github(f"/repos/{repo}/deployments/{d['id']}/statuses", per_page=100)
@@ -57,11 +67,11 @@ def despliegues(repo, desde):
     return sorted(resultado, key=lambda d: d["fin"])
 
 
-def shas_con_cambios(repo, tag, carpetas, desde):
+def shas_con_cambios(repo, tag, carpetas, **filtros):
     return {
         c["sha"]: fecha(c["commit"]["author"]["date"])
         for carpeta in carpetas
-        for c in github(f"/repos/{repo}/commits", sha=tag, path=carpeta, since=desde.isoformat(), per_page=100)
+        for c in github_todas(f"/repos/{repo}/commits", sha=tag, path=carpeta, **filtros)
     }
 
 
@@ -71,11 +81,13 @@ def calcular_lead_time(repo, lista, desde):
         if not d["exito"] or d["rollback"]:
             continue
         carpetas = CARPETAS[d["componente"]]
-        nuevos = shas_con_cambios(repo, d["tag"], carpetas, desde)
         anterior = anterior_por_componente.get(d["componente"])
         if anterior:
-            for sha in shas_con_cambios(repo, anterior, carpetas, desde):
+            nuevos = shas_con_cambios(repo, d["tag"], carpetas)
+            for sha in shas_con_cambios(repo, anterior, carpetas):
                 nuevos.pop(sha, None)
+        else:
+            nuevos = shas_con_cambios(repo, d["tag"], carpetas, since=desde.isoformat())
         if nuevos:
             primero = min(nuevos.values())
             d["primer_commit"] = primero
@@ -85,16 +97,19 @@ def calcular_lead_time(repo, lista, desde):
 
 def marcar_fallos(lista, incidencias):
     etiquetas_con_fallo = {e for i in incidencias for e in i["fields"]["labels"]}
-    for indice, d in enumerate(lista):
-        siguiente = next((s for s in lista[indice + 1:] if s["componente"] == d["componente"]), None)
-        motivos = []
+    activa_por_componente = {}
+    for d in lista:
+        motivos = d["fallo"] = []
         if not d["exito"]:
-            motivos.append("smoke test fallido y rollback automático")
+            motivos.append("despliegue fallido")
         if f"{d['componente']}-v{d['version']}" in etiquetas_con_fallo:
             motivos.append("ticket causa-cambio u hotfix en Jira")
-        if siguiente and siguiente["rollback"] and d["exito"]:
-            motivos.append("rollback manual posterior")
-        d["fallo"] = motivos
+        if not d["exito"]:
+            continue
+        activa = activa_por_componente.get(d["componente"])
+        if d["rollback"] and activa and activa["version"] != d["version"]:
+            activa["fallo"].append("rollback manual posterior")
+        activa_por_componente[d["componente"]] = d
 
 
 def calcular_mttr(incidentes):

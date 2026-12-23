@@ -1,6 +1,7 @@
 import json
 import os
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -14,7 +15,7 @@ SERVICIOS = {
 }
 INTERVALO_SEGUNDOS = 15
 FALLOS_PARA_ALERTA = 2
-TIPO_INCIDENCIA = os.environ.get("JIRA_TIPO", "Bug")
+TIPO_INCIDENCIA = os.environ.get("JIRA_TIPO_ID", "10010")
 
 PRODUCCION = Path.home() / "wsm-prod"
 ABIERTOS = PRODUCCION / "incidentes-abiertos.json"
@@ -40,56 +41,76 @@ def version_desplegada(servicio):
     return fichero.read_text().strip() if fichero.exists() else "desconocida"
 
 
-def abrir_incidente(servicio):
-    version = version_desplegada(servicio)
-    incidencia = jira.llamar("POST", "/rest/api/3/issue", {
+def ahora():
+    return f"{datetime.now():%d/%m/%Y %H:%M:%S}"
+
+
+def crear_ticket(incidente):
+    servicio, version = incidente["servicio"], incidente["version"]
+    incidente["clave"] = jira.llamar("POST", "/rest/api/3/issue", {
         "fields": {
             "project": {"key": jira.PROYECTO},
-            "issuetype": {"name": TIPO_INCIDENCIA},
+            "issuetype": {"id": TIPO_INCIDENCIA},
             "summary": f"Caída en producción de {servicio} {version}",
             "labels": ["incidente", servicio, f"{servicio}-v{version}"],
-            "description": jira.texto(
-                f"Alerta del monitor: {SERVICIOS[servicio]} no responde desde {datetime.now():%d/%m/%Y %H:%M:%S}."
-            ),
+            "description": jira.texto(f"Alerta del monitor: {SERVICIOS[servicio]} no responde desde {incidente['caida']}."),
         }
+    })["key"]
+    log(f"{servicio} caído: abierto {incidente['clave']}")
+
+
+def cerrar_ticket(incidente):
+    ruta = f"/rest/api/3/issue/{incidente['clave']}"
+    transiciones = jira.llamar("GET", f"{ruta}/transitions")["transitions"]
+    hecha = next((t for t in transiciones if t["to"]["statusCategory"]["key"] == "done"), None)
+    if hecha is None:
+        raise LookupError(f"{incidente['clave']} no tiene ninguna transición a un estado terminado")
+    jira.llamar("POST", f"{ruta}/transitions", {"transition": {"id": hecha["id"]}})
+    incidente["cerrado"] = True
+    log(f"{incidente['servicio']} restaurado: {incidente['clave']} cerrado")
+    jira.llamar("POST", f"{ruta}/comment", {
+        "body": jira.texto(f"Servicio restaurado el {incidente['vuelta']} con la versión {version_desplegada(incidente['servicio'])}.")
     })
-    return incidencia["key"]
 
 
-def cerrar_incidente(clave, servicio):
-    jira.llamar("POST", f"/rest/api/3/issue/{clave}/comment", {
-        "body": jira.texto(f"Servicio restaurado a las {datetime.now():%H:%M:%S} con la versión {version_desplegada(servicio)}.")
-    })
-    transiciones = jira.llamar("GET", f"/rest/api/3/issue/{clave}/transitions")["transitions"]
-    hecha = next(t for t in transiciones if t["to"]["statusCategory"]["key"] == "done")
-    jira.llamar("POST", f"/rest/api/3/issue/{clave}/transitions", {"transition": {"id": hecha["id"]}})
-
-
-def revisar(servicio, url, fallos, abiertos):
+def vigilar(servicio, url, fallos, incidentes):
+    abierto = next((i for i in incidentes if i["servicio"] == servicio and "vuelta" not in i), None)
     if responde(url):
         fallos[servicio] = 0
-        if servicio in abiertos:
-            cerrar_incidente(abiertos[servicio], servicio)
-            log(f"{servicio} restaurado: {abiertos.pop(servicio)} cerrado")
-    elif servicio in abiertos or fichero_version(servicio).exists():
+        if abierto:
+            abierto["vuelta"] = ahora()
+    elif not abierto and fichero_version(servicio).exists():
         fallos[servicio] += 1
-        if fallos[servicio] >= FALLOS_PARA_ALERTA and servicio not in abiertos:
-            abiertos[servicio] = abrir_incidente(servicio)
-            log(f"{servicio} caído: abierto {abiertos[servicio]}")
+        if fallos[servicio] >= FALLOS_PARA_ALERTA:
+            incidentes.append({"servicio": servicio, "version": version_desplegada(servicio), "caida": ahora()})
+
+
+def sincronizar(incidente):
+    try:
+        if "clave" not in incidente:
+            crear_ticket(incidente)
+        if "vuelta" in incidente:
+            cerrar_ticket(incidente)
+    except urllib.error.HTTPError as error:
+        log(f"Jira rechaza la petición ({error.code}): {error.read().decode(errors='replace')[:200]}")
+        if error.code == 404 and "clave" in incidente:
+            incidente["cerrado"] = True
+    except (OSError, LookupError) as error:
+        log(f"Incidente de {incidente['servicio']} sin actualizar en Jira ({error}); se reintenta")
 
 
 def main():
     PRODUCCION.mkdir(exist_ok=True)
-    abiertos = json.loads(ABIERTOS.read_text()) if ABIERTOS.exists() else {}
+    incidentes = json.loads(ABIERTOS.read_text()) if ABIERTOS.exists() else []
     fallos = dict.fromkeys(SERVICIOS, 0)
     log(f"Vigilando {', '.join(SERVICIOS)} cada {INTERVALO_SEGUNDOS} s")
     while True:
         for servicio, url in SERVICIOS.items():
-            try:
-                revisar(servicio, url, fallos, abiertos)
-            except OSError as error:
-                log(f"Jira no responde ({error}); se reintenta en {INTERVALO_SEGUNDOS} s")
-            ABIERTOS.write_text(json.dumps(abiertos))
+            vigilar(servicio, url, fallos, incidentes)
+        for incidente in incidentes:
+            sincronizar(incidente)
+        incidentes = [i for i in incidentes if "cerrado" not in i]
+        ABIERTOS.write_text(json.dumps(incidentes))
         time.sleep(INTERVALO_SEGUNDOS)
 
 

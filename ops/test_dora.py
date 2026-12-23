@@ -45,6 +45,23 @@ class ChangeFailureRate(unittest.TestCase):
 
         self.assertIn("| Change failure rate | 1/2 = 50.0 % |", generar_informe(lista))
 
+    def test_un_rollback_marca_la_version_activa_y_no_la_que_ya_habia_fallado(self):
+        lista = [
+            despliegue("1.0.0", 0), despliegue("1.0.1", 1), despliegue("1.0.2", 2, exito=False),
+            despliegue("1.0.0", 3, rollback=True),
+        ]
+
+        dora.marcar_fallos(lista, [])
+
+        self.assertEqual([False, True, True, False], [bool(d["fallo"]) for d in lista])
+
+    def test_volver_a_desplegar_la_misma_version_no_es_un_fallo(self):
+        lista = [despliegue("1.0.0", 0), despliegue("1.0.0", 1, rollback=True)]
+
+        dora.marcar_fallos(lista, [])
+
+        self.assertIn("| Change failure rate | 0/1 = 0.0 % |", generar_informe(lista))
+
 
 class LeadTime(unittest.TestCase):
     def test_va_del_primer_commit_no_desplegado_al_fin_del_despliegue(self):
@@ -58,7 +75,7 @@ class LeadTime(unittest.TestCase):
         }
         lista = [despliegue("1.0.0", 0), despliegue("1.0.1", 4)]
 
-        with patch.object(dora, "shas_con_cambios", lambda repo, tag, carpetas, desde: dict(commits[tag])):
+        with patch.object(dora, "shas_con_cambios", lambda repo, tag, carpetas, **filtros: dict(commits[tag])):
             dora.calcular_lead_time("repo", lista, INICIO)
 
         self.assertEqual([5.0, 3.0], [d["lead_time_h"] for d in lista])

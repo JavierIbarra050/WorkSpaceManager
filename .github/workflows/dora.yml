@@ -26,7 +26,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           JIRA_URL: ${{ vars.JIRA_URL }}
-          JIRA_EMAIL: ${{ vars.JIRA_EMAIL }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
           JIRA_PROJECT: ${{ vars.JIRA_PROJECT }}
           JIRA_TOKEN: ${{ secrets.JIRA_TOKEN }}
           DESDE: ${{ vars.DORA_DESDE }}
