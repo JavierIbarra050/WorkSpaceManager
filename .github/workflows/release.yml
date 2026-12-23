@@ -1,0 +1,203 @@
+name: release
+
+on:
+  push:
+    tags: ["*/v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Versión ya publicada que se vuelve a desplegar (rollback), p. ej. identity/v1.0.0"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.datos.outputs.tag }}
+      componente: ${{ steps.datos.outputs.componente }}
+      version: ${{ steps.datos.outputs.version }}
+      carpeta: ${{ steps.datos.outputs.carpeta }}
+      ensamblado: ${{ steps.datos.outputs.ensamblado }}
+      puerto: ${{ steps.datos.outputs.puerto }}
+      salud: ${{ steps.datos.outputs.salud }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: datos
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [[ ! "$TAG" =~ ^(identity|audit|apigateway|booking|space|webapp)/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Tag no válido: $TAG"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "refs/tags/$TAG^{commit}" origin/master; then
+            echo "::error::$TAG no está en master, así que no ha pasado la puerta del PR"
+            exit 1
+          fi
+          componente=${BASH_REMATCH[1]}
+          version=${BASH_REMATCH[2]}
+          src=WorkSpaceManager_FullStack/src/Services
+          case $componente in
+            identity)   carpeta=$src/Identity;               ensamblado=WorkSpaceManager.IdentityService;        puerto=5004; salud=/api/health/live ;;
+            audit)      carpeta=$src/Audit;                  ensamblado=WorkSpaceManager.AuditService;           puerto=5005; salud=/api/health/live ;;
+            apigateway) carpeta=$src/ApiGateway;             ensamblado=WorkSpaceManager.ApiGateway;             puerto=5000; salud=/health ;;
+            booking)    carpeta=$src/BookingService;         ensamblado=WorkSpaceManager.BookingService;         puerto=;     salud= ;;
+            space)      carpeta=$src/SpaceManagementService; ensamblado=WorkSpaceManager.SpaceManagementService; puerto=;     salud= ;;
+            webapp)     carpeta=WorkSpaceManager_FullStack/src/WebApp; ensamblado=;                              puerto=;     salud= ;;
+          esac
+          {
+            echo "tag=$TAG"
+            echo "componente=$componente"
+            echo "version=$version"
+            echo "carpeta=$carpeta"
+            echo "ensamblado=$ensamblado"
+            echo "puerto=$puerto"
+            echo "salud=$salud"
+          } >> "$GITHUB_OUTPUT"
+
+  paquete:
+    needs: preparar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.preparar.outputs.tag }}
+      COMPONENTE: ${{ needs.preparar.outputs.componente }}
+      VERSION: ${{ needs.preparar.outputs.version }}
+      CARPETA: ${{ needs.preparar.outputs.carpeta }}
+    steps:
+      - name: Recuperar el paquete ya publicado (rollback)
+        if: github.event_name == 'workflow_dispatch'
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$COMPONENTE-$VERSION.tar.gz"
+
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push'
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        if: github.event_name == 'push' && needs.preparar.outputs.componente != 'webapp'
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'push' && needs.preparar.outputs.componente == 'webapp'
+        with:
+          node-version: 24
+      - name: Compilar la versión
+        if: github.event_name == 'push'
+        run: |
+          if [ "$COMPONENTE" = webapp ]; then
+            (cd "$CARPETA" && npm version "$VERSION" --no-git-tag-version --allow-same-version && npm ci && npm run build)
+            mv "$CARPETA/dist" publicado
+          else
+            dotnet publish "$CARPETA" -c Release -p:Version="$VERSION" -o publicado
+          fi
+          tar czf "$COMPONENTE-$VERSION.tar.gz" -C publicado .
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        if: github.event_name == 'push'
+        id: syft
+      - name: Publicar la release con las notas, el SBOM y sus cambios
+        if: github.event_name == 'push'
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          origen=publicado
+          [ "$COMPONENTE" = webapp ] && origen=$CARPETA
+          "$SYFT" scan "dir:$origen" -o "spdx-json=$COMPONENTE-$VERSION.spdx.json"
+
+          publicadas=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          anterior=$(printf '%s\n%s\n' "$publicadas" "$TAG" | grep "^$COMPONENTE/v" | sort -uV | grep -xF -B 1 "$TAG" | head -n 1)
+          notas=(--notes "Primera versión publicada de $COMPONENTE.")
+          if [ "$anterior" != "$TAG" ]; then
+            gh release download "$anterior" --pattern "*.spdx.json" --output anterior.spdx.json
+            python3 ops/sbom_diff.py "$COMPONENTE" anterior.spdx.json "$COMPONENTE-$VERSION.spdx.json" > sbom.md
+            notas=(--notes-file sbom.md --generate-notes --notes-start-tag "$anterior")
+          fi
+          gh release create "$TAG" "$COMPONENTE-$VERSION.tar.gz" "$COMPONENTE-$VERSION.spdx.json" \
+            --title "$COMPONENTE $VERSION" --verify-tag "${notas[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquete
+          path: ${{ needs.preparar.outputs.componente }}-${{ needs.preparar.outputs.version }}.tar.gz
+
+  registrar-despliegue:
+    needs: [preparar, paquete]
+    if: needs.preparar.outputs.puerto != ''
+    runs-on: ubuntu-latest
+    permissions:
+      deployments: write
+    outputs:
+      id: ${{ steps.alta.outputs.id }}
+    steps:
+      - id: alta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.preparar.outputs.tag }}
+          COMPONENTE: ${{ needs.preparar.outputs.componente }}
+          VERSION: ${{ needs.preparar.outputs.version }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/deployments" --input <(jq -n --arg c "$COMPONENTE" --arg v "$VERSION" --arg e "$EVENTO" --arg r "$TAG" \
+              '{ref: $r, environment: "production", auto_merge: false, required_contexts: [],
+                payload: {componente: $c, version: $v, rollback: ($e == "workflow_dispatch")}}') \
+            --jq .id)
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress > /dev/null
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  desplegar:
+    needs: [preparar, registrar-despliegue]
+    concurrency:
+      group: produccion-${{ needs.preparar.outputs.componente }}
+      cancel-in-progress: false
+    runs-on: [self-hosted, wsm-prod]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ops
+      - uses: actions/download-artifact@v4
+        with:
+          name: paquete
+      - env:
+          COMPONENTE: ${{ needs.preparar.outputs.componente }}
+          VERSION: ${{ needs.preparar.outputs.version }}
+          ENSAMBLADO: ${{ needs.preparar.outputs.ensamblado }}
+          PUERTO: ${{ needs.preparar.outputs.puerto }}
+          SALUD: ${{ needs.preparar.outputs.salud }}
+        run: bash ops/desplegar.sh "$COMPONENTE" "$VERSION" "$COMPONENTE-$VERSION.tar.gz" "$ENSAMBLADO" "$PUERTO" "$SALUD"
+
+  cerrar-despliegue:
+    needs: [registrar-despliegue, desplegar]
+    if: always() && needs.registrar-despliegue.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      deployments: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ needs.registrar-despliegue.outputs.id }}
+          RESULTADO: ${{ needs.desplegar.result }}
+        run: |
+          case $RESULTADO in
+            success) estado=success ;;
+            cancelled) estado=inactive ;;
+            *) estado=failure ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state="$estado" > /dev/null
+          echo "Despliegue $ID: $estado"

@@ -9,14 +9,10 @@ on:
       - "WorkSpaceManager_FullStack/tests/*AuditService*/**"
       - ".github/workflows/audit.yml"
       - ".github/workflows/servicio-dotnet.yml"
-  pull_request:
-    branches: [master, develop]
-    paths:
-      - "WorkSpaceManager_FullStack/src/Services/Audit/**"
-      - "WorkSpaceManager_FullStack/src/Shared/**"
-      - "WorkSpaceManager_FullStack/tests/*AuditService*/**"
-      - ".github/workflows/audit.yml"
-      - ".github/workflows/servicio-dotnet.yml"
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   ci:

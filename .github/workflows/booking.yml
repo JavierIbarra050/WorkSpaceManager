@@ -9,14 +9,10 @@ on:
       - "WorkSpaceManager_FullStack/tests/*BookingService*/**"
       - ".github/workflows/booking.yml"
       - ".github/workflows/servicio-dotnet.yml"
-  pull_request:
-    branches: [master, develop]
-    paths:
-      - "WorkSpaceManager_FullStack/src/Services/BookingService/**"
-      - "WorkSpaceManager_FullStack/src/Shared/**"
-      - "WorkSpaceManager_FullStack/tests/*BookingService*/**"
-      - ".github/workflows/booking.yml"
-      - ".github/workflows/servicio-dotnet.yml"
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   ci:
@@ -24,5 +20,5 @@ jobs:
     with:
       componente: booking
       carpeta: WorkSpaceManager_FullStack/src/Services/BookingService
-      tests-unitarios: ""
-      tests-integracion: ""
+      tests-unitarios: "WorkSpaceManager_FullStack/tests/BookingService.UnitTests"
+      tests-integracion: "WorkSpaceManager_FullStack/tests/BookingService.IntegrationTests"

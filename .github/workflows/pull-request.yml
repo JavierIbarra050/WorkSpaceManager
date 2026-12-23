@@ -1,0 +1,77 @@
+name: pull-request
+
+on:
+  pull_request:
+    branches: [master, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  cambios:
+    runs-on: ubuntu-latest
+    outputs:
+      componentes: ${{ steps.lista.outputs.componentes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: lista
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: echo "componentes=$(bash ops/componentes_modificados.sh "$BASE")" | tee -a "$GITHUB_OUTPUT"
+
+  seguridad:
+    uses: ./.github/workflows/seguridad.yml
+
+  calidad:
+    needs: cambios
+    if: github.base_ref == 'develop' && needs.cambios.outputs.componentes != '[]'
+    uses: ./.github/workflows/calidad.yml
+    secrets: inherit
+
+  identity:
+    needs: cambios
+    if: contains(fromJSON(needs.cambios.outputs.componentes), 'identity')
+    uses: ./.github/workflows/identity.yml
+
+  audit:
+    needs: cambios
+    if: contains(fromJSON(needs.cambios.outputs.componentes), 'audit')
+    uses: ./.github/workflows/audit.yml
+
+  apigateway:
+    needs: cambios
+    if: contains(fromJSON(needs.cambios.outputs.componentes), 'apigateway')
+    uses: ./.github/workflows/apigateway.yml
+
+  booking:
+    needs: cambios
+    if: contains(fromJSON(needs.cambios.outputs.componentes), 'booking')
+    uses: ./.github/workflows/booking.yml
+
+  space:
+    needs: cambios
+    if: contains(fromJSON(needs.cambios.outputs.componentes), 'space')
+    uses: ./.github/workflows/space.yml
+
+  webapp:
+    needs: cambios
+    if: contains(fromJSON(needs.cambios.outputs.componentes), 'webapp')
+    uses: ./.github/workflows/webapp.yml
+
+  puerta:
+    if: always()
+    needs: [cambios, seguridad, calidad, identity, audit, apigateway, booking, space, webapp]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Exigir que no haya fallado ningún control
+        env:
+          RESULTADOS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTADOS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTADOS" | jq -e 'all(.[]; .result == "success" or .result == "skipped") and .cambios.result == "success"' > /dev/null
