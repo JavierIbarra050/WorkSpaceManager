@@ -9,14 +9,7 @@ on:
       - "WorkSpaceManager_FullStack/tests/*ApiGateway*/**"
       - ".github/workflows/apigateway.yml"
       - ".github/workflows/servicio-dotnet.yml"
-  pull_request:
-    branches: [master, develop]
-    paths:
-      - "WorkSpaceManager_FullStack/src/Services/ApiGateway/**"
-      - "WorkSpaceManager_FullStack/src/Shared/**"
-      - "WorkSpaceManager_FullStack/tests/*ApiGateway*/**"
-      - ".github/workflows/apigateway.yml"
-      - ".github/workflows/servicio-dotnet.yml"
+  workflow_call:
 
 jobs:
   ci:

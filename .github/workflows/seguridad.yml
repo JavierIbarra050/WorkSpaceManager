@@ -3,25 +3,30 @@ name: seguridad
 on:
   push:
     branches: [master, develop, "feature/**"]
-  pull_request:
-    branches: [master, develop]
+  workflow_call:
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   secretos:
     runs-on: ubuntu-latest
     env:
       GITLEAKS_VERSION: 8.21.2
+      GITLEAKS_SHA256: 5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Instalar gitleaks
         run: |
-          wget -q https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz
-          tar xzf gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz gitleaks
+          wget -q "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | sha256sum --check
+          tar xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
       - name: Buscar secretos que no estén en la baseline (.gitleaksignore)
         run: ./gitleaks git --config .gitleaks.toml --redact --report-path gitleaks.json -v
       - uses: actions/upload-artifact@v4
