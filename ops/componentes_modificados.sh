@@ -15,7 +15,7 @@ declare -A RUTAS=(
   [webapp]="$SRC/WebApp/|\.github/workflows/webapp\.yml"
 )
 
-ficheros=$(git diff --name-only "$BASE...HEAD")
+ficheros=$(git diff --name-only --no-renames "$BASE...HEAD")
 
 for componente in "${!RUTAS[@]}"; do
   if grep -qE "^(${RUTAS[$componente]})" <<< "$ficheros"; then

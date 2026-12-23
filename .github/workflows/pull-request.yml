@@ -30,7 +30,7 @@ jobs:
 
   calidad:
     needs: cambios
-    if: needs.cambios.outputs.componentes != '[]'
+    if: github.base_ref == 'develop' && needs.cambios.outputs.componentes != '[]'
     uses: ./.github/workflows/calidad.yml
     secrets: inherit
 

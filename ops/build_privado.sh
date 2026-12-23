@@ -12,6 +12,11 @@ export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOT
 cd "$(git rev-parse --show-toplevel)"
 mkdir -p "$SALIDA"
 
+if ! command -v syft > /dev/null; then
+  echo "Falta syft en $HOME/bin" >&2
+  exit 1
+fi
+
 paso() { printf '\n== %s ==\n' "$1"; }
 
 instalar_gitleaks() {

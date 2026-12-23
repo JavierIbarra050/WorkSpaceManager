@@ -156,3 +156,6 @@ coverage/
 *.swp
 *.swo
 *~
+
+# Python
+__pycache__/
