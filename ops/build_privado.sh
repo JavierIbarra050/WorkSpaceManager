@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-GITLEAKS_VERSION=8.21.2
-GITLEAKS_SHA256=5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba
 SALIDA=${1:-$HOME/wsm-build}
 FULLSTACK=WorkSpaceManager_FullStack
 
@@ -12,23 +10,16 @@ export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOT
 cd "$(git rev-parse --show-toplevel)"
 mkdir -p "$SALIDA"
 
-if ! command -v syft > /dev/null; then
-  echo "Falta syft en $HOME/bin" >&2
-  exit 1
-fi
+for herramienta in syft gitleaks; do
+  if ! command -v "$herramienta" > /dev/null; then
+    echo "Falta $herramienta en $HOME/bin" >&2
+    exit 1
+  fi
+done
 
 paso() { printf '\n== %s ==\n' "$1"; }
 
-instalar_gitleaks() {
-  local paquete=$SALIDA/gitleaks.tar.gz
-  curl -fsSL --proto "=https" -o "$paquete" "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-  echo "$GITLEAKS_SHA256  $paquete" | sha256sum --check --quiet
-  mkdir -p "$HOME/bin"
-  tar xzf "$paquete" -C "$HOME/bin" gitleaks
-}
-
 paso "Secretos"
-command -v gitleaks > /dev/null || instalar_gitleaks
 gitleaks git --no-banner --redact --config .gitleaks.toml --report-path "$SALIDA/gitleaks.json"
 
 paso "Pruebas unitarias"
