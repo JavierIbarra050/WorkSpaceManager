@@ -1,0 +1,16 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "connection-string-password"
+description = "Contraseña en una cadena de conexión"
+regex = '''(?i)(?:password|pwd)\s*=\s*([^;"'\s]{4,})'''
+secretGroup = 1
+keywords = ["password", "pwd"]
+
+[[rules]]
+id = "jwt-secret-config"
+description = "Clave de firma JWT en un fichero de configuración"
+regex = '''(?i)"secret"\s*:\s*"([^"]{16,})"'''
+secretGroup = 1
+keywords = ["secret"]
