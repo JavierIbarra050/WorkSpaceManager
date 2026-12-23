@@ -26,7 +26,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: WorkSpaceManager_FullStack/src/WebApp/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
 
   dependencias-vulnerables:
@@ -51,7 +51,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: WorkSpaceManager_FullStack/src/WebApp/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run test:unit
 
   pruebas-integracion:
@@ -64,7 +64,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: WorkSpaceManager_FullStack/src/WebApp/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run test:integration
 
   sbom:

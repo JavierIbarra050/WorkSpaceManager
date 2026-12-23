@@ -21,7 +21,7 @@ paso() { printf '\n== %s ==\n' "$1"; }
 
 instalar_gitleaks() {
   local paquete=$SALIDA/gitleaks.tar.gz
-  wget -q -O "$paquete" "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+  curl -fsSL --proto "=https" -o "$paquete" "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
   echo "$GITLEAKS_SHA256  $paquete" | sha256sum --check --quiet
   mkdir -p "$HOME/bin"
   tar xzf "$paquete" -C "$HOME/bin" gitleaks
