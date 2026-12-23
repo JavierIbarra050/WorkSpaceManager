@@ -127,7 +127,7 @@ jobs:
           notas=(--notes "Primera versión publicada de $COMPONENTE.")
           if [ "$anterior" != "$TAG" ]; then
             gh release download "$anterior" --pattern "*.spdx.json" --output anterior.spdx.json
-            python3 ops/sbom_diff.py "$COMPONENTE" anterior.spdx.json "$COMPONENTE-$VERSION.spdx.json" > sbom.md
+            jq -s . anterior.spdx.json "$COMPONENTE-$VERSION.spdx.json" | python3 ops/sbom_diff.py "$COMPONENTE" > sbom.md
             notas=(--notes-file sbom.md --generate-notes --notes-start-tag "$anterior")
           fi
           gh release create "$TAG" "$COMPONENTE-$VERSION.tar.gz" "$COMPONENTE-$VERSION.spdx.json" \
