@@ -2,9 +2,7 @@ import json
 import sys
 
 
-def paquetes(ruta):
-    with open(ruta, encoding="utf-8") as fichero:
-        documento = json.load(fichero)
+def paquetes(documento):
     versiones = {}
     for paquete in documento["packages"]:
         if any(r["referenceType"] == "purl" for r in paquete.get("externalRefs", [])):
@@ -13,7 +11,8 @@ def paquetes(ruta):
 
 
 def main():
-    componente, anterior, nuevo = sys.argv[1], paquetes(sys.argv[2]), paquetes(sys.argv[3])
+    componente = sys.argv[1]
+    anterior, nuevo = (paquetes(documento) for documento in json.load(sys.stdin))
     cambios = [n for n in sorted(anterior.keys() | nuevo.keys()) if anterior.get(n) != nuevo.get(n)]
 
     print(f"### Cambios en el SBOM de {componente}\n")
