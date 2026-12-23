@@ -13,12 +13,25 @@ DOTNET=$HOME/.dotnet/dotnet
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
 mkdir -p "$BASE"
 
+vivo() {
+  [ -f "$BASE/pid" ] && kill -0 "$(cat "$BASE/pid")" 2> /dev/null
+}
+
+puerto_ocupado() {
+  (exec 3<> "/dev/tcp/127.0.0.1/$PUERTO") 2> /dev/null
+}
+
 parar() {
-  if [ -f "$BASE/pid" ] && kill -0 "$(cat "$BASE/pid")" 2> /dev/null; then
+  if vivo; then
     kill "$(cat "$BASE/pid")"
-    while kill -0 "$(cat "$BASE/pid")" 2> /dev/null; do sleep 1; done
+    for _ in {1..20}; do vivo || break; sleep 1; done
+    if vivo; then kill -9 "$(cat "$BASE/pid")"; sleep 1; fi
   fi
   rm -f "$BASE/pid"
+  if puerto_ocupado; then
+    echo "::error::El puerto $PUERTO lo ocupa un proceso que no arrancó este script"
+    exit 1
+  fi
 }
 
 arrancar() {
@@ -50,7 +63,7 @@ tar xzf "$PAQUETE" -C "$BASE/actual"
 echo "$VERSION" > "$BASE/actual/VERSION"
 (cd "$BASE/actual" && arrancar)
 
-if responde; then
+if responde && vivo; then
   echo "Smoke test correcto: $SALUD responde 200"
   exit 0
 fi
@@ -60,6 +73,10 @@ parar
 if [ -d "$BASE/anterior" ]; then
   rm -rf "$BASE/fallida" && mv "$BASE/actual" "$BASE/fallida" && mv "$BASE/anterior" "$BASE/actual"
   (cd "$BASE/actual" && arrancar)
-  responde && echo "Rollback automático a $(cat "$BASE/actual/VERSION")"
+  if responde && vivo; then
+    echo "Rollback automático a $(cat "$BASE/actual/VERSION")"
+  else
+    echo "::error::El rollback a $(cat "$BASE/actual/VERSION") tampoco responde"
+  fi
 fi
 exit 1

@@ -122,15 +122,16 @@ jobs:
           [ "$COMPONENTE" = webapp ] && origen=$CARPETA
           "$SYFT" scan "dir:$origen" -o "spdx-json=$COMPONENTE-$VERSION.spdx.json"
 
-          anterior=$(git tag --list "$COMPONENTE/v*" --sort=-v:refname | grep -vxF "$TAG" | head -n 1 || true)
-          notas=()
-          if [ -n "$anterior" ]; then
+          publicadas=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          anterior=$(printf '%s\n%s\n' "$publicadas" "$TAG" | grep "^$COMPONENTE/v" | sort -uV | grep -xF -B 1 "$TAG" | head -n 1)
+          notas=(--notes "Primera versión publicada de $COMPONENTE.")
+          if [ "$anterior" != "$TAG" ]; then
             gh release download "$anterior" --pattern "*.spdx.json" --output anterior.spdx.json
             python3 ops/sbom_diff.py "$COMPONENTE" anterior.spdx.json "$COMPONENTE-$VERSION.spdx.json" > sbom.md
-            notas=(--notes-file sbom.md --notes-start-tag "$anterior")
+            notas=(--notes-file sbom.md --generate-notes --notes-start-tag "$anterior")
           fi
           gh release create "$TAG" "$COMPONENTE-$VERSION.tar.gz" "$COMPONENTE-$VERSION.spdx.json" \
-            --title "$COMPONENTE $VERSION" --generate-notes --verify-tag "${notas[@]}"
+            --title "$COMPONENTE $VERSION" --verify-tag "${notas[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: paquete
@@ -162,6 +163,9 @@ jobs:
 
   desplegar:
     needs: [preparar, registrar-despliegue]
+    concurrency:
+      group: produccion-${{ needs.preparar.outputs.componente }}
+      cancel-in-progress: false
     runs-on: [self-hosted, wsm-prod]
     steps:
       - uses: actions/checkout@v4
@@ -190,7 +194,10 @@ jobs:
           ID: ${{ needs.registrar-despliegue.outputs.id }}
           RESULTADO: ${{ needs.desplegar.result }}
         run: |
-          estado=failure
-          [ "$RESULTADO" = success ] && estado=success
+          case $RESULTADO in
+            success) estado=success ;;
+            cancelled) estado=inactive ;;
+            *) estado=failure ;;
+          esac
           gh api "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state="$estado" > /dev/null
           echo "Despliegue $ID: $estado"
