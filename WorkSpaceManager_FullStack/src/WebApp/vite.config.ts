@@ -8,5 +8,8 @@ export default defineConfig({
     port: 3000,
     proxy: { '/api': 'http://localhost:5000' },
   },
-  test: { environment: 'jsdom' },
+  test: {
+    environment: 'jsdom',
+    coverage: { reporter: ['text-summary', 'lcov'], include: ['src/**'] },
+  },
 });

@@ -42,7 +42,7 @@ for servicio in "$FULLSTACK"/src/Services/*/; do
   nombre=$(basename "$servicio")
   dotnet publish "$servicio" -c Release -v quiet -o "$SALIDA/$nombre"
   syft scan "dir:$SALIDA/$nombre" -q -o "spdx-json=$SALIDA/$nombre.spdx.json"
-  echo "$nombre: $(PYTHONPATH=ops python3 -c 'import sys, sbom_diff; print(len(sbom_diff.paquetes(sys.argv[1])))' "$SALIDA/$nombre.spdx.json") paquetes"
+  echo "$nombre: $(PYTHONPATH=ops python3 -c 'import json, sys, sbom_diff; print(len(sbom_diff.paquetes(json.load(sys.stdin))))' < "$SALIDA/$nombre.spdx.json") paquetes"
 done
 
 paso "Code churn"

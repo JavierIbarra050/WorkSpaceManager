@@ -95,4 +95,4 @@ jobs:
           SYFT: ${{ steps.syft.outputs.cmd }}
         run: |
           "$SYFT" scan dir:base/WorkSpaceManager_FullStack/src/WebApp -o "spdx-json=$RUNNER_TEMP/anterior.spdx.json"
-          python3 ops/sbom_diff.py webapp "$RUNNER_TEMP/anterior.spdx.json" "$RUNNER_TEMP/webapp.spdx.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -s . "$RUNNER_TEMP/anterior.spdx.json" "$RUNNER_TEMP/webapp.spdx.json" | python3 ops/sbom_diff.py webapp | tee -a "$GITHUB_STEP_SUMMARY"
