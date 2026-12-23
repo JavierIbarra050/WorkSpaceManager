@@ -3,10 +3,10 @@ name: calidad
 on:
   push:
     branches: [develop]
-    paths:
-      - "WorkSpaceManager_FullStack/**"
-      - ".github/workflows/calidad.yml"
   workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: true
 
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: dotnet tool install --global dotnet-sonarscanner
+      - run: dotnet tool install --global dotnet-sonarscanner --version 12.2.0
       - name: Cobertura de los scripts de ops
         run: |
           pip install --quiet --only-binary :all: coverage==7.18.0

@@ -32,10 +32,10 @@ jobs:
     uses: ./.github/workflows/scripts.yml
 
   calidad:
-    needs: cambios
-    if: github.base_ref == 'develop' && needs.cambios.outputs.componentes != '[]'
+    if: github.base_ref == 'develop'
     uses: ./.github/workflows/calidad.yml
-    secrets: inherit
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   identity:
     needs: cambios
