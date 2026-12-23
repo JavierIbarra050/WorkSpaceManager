@@ -9,14 +9,10 @@ on:
       - "WorkSpaceManager_FullStack/tests/*SpaceManagementService*/**"
       - ".github/workflows/space.yml"
       - ".github/workflows/servicio-dotnet.yml"
-  pull_request:
-    branches: [master, develop]
-    paths:
-      - "WorkSpaceManager_FullStack/src/Services/SpaceManagementService/**"
-      - "WorkSpaceManager_FullStack/src/Shared/**"
-      - "WorkSpaceManager_FullStack/tests/*SpaceManagementService*/**"
-      - ".github/workflows/space.yml"
-      - ".github/workflows/servicio-dotnet.yml"
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   ci:
@@ -24,5 +20,5 @@ jobs:
     with:
       componente: space
       carpeta: WorkSpaceManager_FullStack/src/Services/SpaceManagementService
-      tests-unitarios: ""
-      tests-integracion: ""
+      tests-unitarios: "WorkSpaceManager_FullStack/tests/SpaceManagementService.UnitTests"
+      tests-integracion: "WorkSpaceManager_FullStack/tests/SpaceManagementService.IntegrationTests"

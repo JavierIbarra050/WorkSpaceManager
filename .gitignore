@@ -97,6 +97,7 @@ TestResult.xml
 
 # Node.js (for WebApp and MobileApp)
 node_modules/
+WorkSpaceManager_FullStack/src/WebApp/dist/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -155,3 +156,6 @@ coverage/
 *.swp
 *.swo
 *~
+
+# Python
+__pycache__/
