@@ -38,7 +38,7 @@ def github_todas(ruta, **parametros):
 
 
 def fecha(texto):
-    return datetime.fromisoformat(texto.replace("Z", "+00:00"))
+    return datetime.fromisoformat(texto.replace("Z", "+00:00")).astimezone(timezone.utc)
 
 
 def horas(delta):
@@ -141,7 +141,7 @@ def informe(lista, incidentes):
     print("| Métrica | Valor |\n|---|---|")
     print(f"| Frecuencia de despliegue | {len(exitos)} despliegues correctos; "
           f"por semana: {dict(por_semana)}; por mes: {dict(por_mes)} |")
-    print(f"| Lead time for changes (mediana) | {statistics.median(lead_times) if lead_times else '-'} h |")
+    print(f"| Lead time for changes (mediana) | {round(statistics.median(lead_times), 2) if lead_times else '-'} h |")
     print(f"| Change failure rate | {len(fallidos)}/{len(versiones)} = "
           f"{round(100 * len(fallidos) / len(versiones), 1) if versiones else 0} % |")
     print(f"| MTTR (media) | {round(statistics.mean(recuperados), 1) if recuperados else '-'} min "
@@ -175,7 +175,7 @@ def main():
     con_fallo = jira.buscar(f"project = {jira.PROYECTO} AND labels in ('causa-cambio', hotfix) AND {jql_fecha}", ["labels"])
     marcar_fallos(lista, con_fallo)
     incidentes = calcular_mttr(jira.buscar(
-        f"project = {jira.PROYECTO} AND labels = incidente AND {jql_fecha} ORDER BY created",
+        f"project = {jira.PROYECTO} AND labels = incidente AND {jql_fecha} ORDER BY created ASC",
         ["summary", "created", "resolutiondate", "statuscategorychangedate", "status"],
     ))
     informe(lista, incidentes)

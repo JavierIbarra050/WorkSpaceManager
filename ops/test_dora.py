@@ -80,6 +80,13 @@ class LeadTime(unittest.TestCase):
 
         self.assertEqual([5.0, 3.0], [d["lead_time_h"] for d in lista])
 
+    def test_la_mediana_se_redondea(self):
+        lista = [despliegue("1.0.0", 0), despliegue("1.0.1", 1)]
+        for d, lead_time in zip(lista, (410.42, 410.48)):
+            d.update(lead_time_h=lead_time, fallo=[])
+
+        self.assertIn("| Lead time for changes (mediana) | 410.45 h |", generar_informe(lista))
+
 
 class Mttr(unittest.TestCase):
     def test_va_de_la_alerta_a_la_restauracion_y_omite_los_abiertos(self):
@@ -117,8 +124,8 @@ class InformeCompleto(unittest.TestCase):
             if "labels = incidente" not in jql:
                 return []
             return [{"key": "WSM-20", "fields": {
-                "summary": "Caída", "created": "2026-12-07T10:00:00.000+0000",
-                "resolutiondate": "2026-12-07T10:06:00.000+0000", "status": {"statusCategory": {"key": "done"}},
+                "summary": "Caída", "created": "2026-12-07T11:00:00.000+0100",
+                "resolutiondate": "2026-12-07T11:06:00.000+0100", "status": {"statusCategory": {"key": "done"}},
             }}]
 
         salida = io.StringIO()
