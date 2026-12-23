@@ -17,5 +17,5 @@ jobs:
     with:
       componente: space
       carpeta: WorkSpaceManager_FullStack/src/Services/SpaceManagementService
-      tests-unitarios: ""
-      tests-integracion: ""
+      tests-unitarios: "WorkSpaceManager_FullStack/tests/SpaceManagementService.UnitTests"
+      tests-integracion: "WorkSpaceManager_FullStack/tests/SpaceManagementService.IntegrationTests"

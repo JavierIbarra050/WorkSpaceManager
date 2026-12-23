@@ -12,6 +12,7 @@ declare -A RUTAS=(
   [apigateway]="$SRC/Services/ApiGateway/|$TESTS/ApiGateway|\.github/workflows/apigateway\.yml|$COMUN_DOTNET"
   [booking]="$SRC/Services/BookingService/|$TESTS/BookingService|\.github/workflows/booking\.yml|$COMUN_DOTNET"
   [space]="$SRC/Services/SpaceManagementService/|$TESTS/SpaceManagementService|\.github/workflows/space\.yml|$COMUN_DOTNET"
+  [webapp]="$SRC/WebApp/|\.github/workflows/webapp\.yml"
 )
 
 ficheros=$(git diff --name-only "$BASE...HEAD")

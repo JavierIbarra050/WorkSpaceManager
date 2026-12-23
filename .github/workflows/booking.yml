@@ -17,5 +17,5 @@ jobs:
     with:
       componente: booking
       carpeta: WorkSpaceManager_FullStack/src/Services/BookingService
-      tests-unitarios: ""
-      tests-integracion: ""
+      tests-unitarios: "WorkSpaceManager_FullStack/tests/BookingService.UnitTests"
+      tests-integracion: "WorkSpaceManager_FullStack/tests/BookingService.IntegrationTests"

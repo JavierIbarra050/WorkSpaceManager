@@ -18,4 +18,4 @@ jobs:
       componente: apigateway
       carpeta: WorkSpaceManager_FullStack/src/Services/ApiGateway
       tests-unitarios: ""
-      tests-integracion: ""
+      tests-integracion: "WorkSpaceManager_FullStack/tests/ApiGateway.IntegrationTests"
