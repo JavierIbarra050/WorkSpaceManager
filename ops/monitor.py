@@ -31,8 +31,12 @@ def responde(url):
         return False
 
 
+def fichero_version(servicio):
+    return PRODUCCION / servicio / "actual" / "VERSION"
+
+
 def version_desplegada(servicio):
-    fichero = PRODUCCION / servicio / "actual" / "VERSION"
+    fichero = fichero_version(servicio)
     return fichero.read_text().strip() if fichero.exists() else "desconocida"
 
 
@@ -61,23 +65,31 @@ def cerrar_incidente(clave, servicio):
     jira.llamar("POST", f"/rest/api/3/issue/{clave}/transitions", {"transition": {"id": hecha["id"]}})
 
 
+def revisar(servicio, url, fallos, abiertos):
+    if responde(url):
+        fallos[servicio] = 0
+        if servicio in abiertos:
+            cerrar_incidente(abiertos[servicio], servicio)
+            log(f"{servicio} restaurado: {abiertos.pop(servicio)} cerrado")
+    elif servicio in abiertos or fichero_version(servicio).exists():
+        fallos[servicio] += 1
+        if fallos[servicio] >= FALLOS_PARA_ALERTA and servicio not in abiertos:
+            abiertos[servicio] = abrir_incidente(servicio)
+            log(f"{servicio} caído: abierto {abiertos[servicio]}")
+
+
 def main():
+    PRODUCCION.mkdir(exist_ok=True)
     abiertos = json.loads(ABIERTOS.read_text()) if ABIERTOS.exists() else {}
     fallos = dict.fromkeys(SERVICIOS, 0)
     log(f"Vigilando {', '.join(SERVICIOS)} cada {INTERVALO_SEGUNDOS} s")
     while True:
         for servicio, url in SERVICIOS.items():
-            if responde(url):
-                fallos[servicio] = 0
-                if servicio in abiertos:
-                    cerrar_incidente(abiertos[servicio], servicio)
-                    log(f"{servicio} restaurado: {abiertos.pop(servicio)} cerrado")
-            else:
-                fallos[servicio] += 1
-                if fallos[servicio] == FALLOS_PARA_ALERTA and servicio not in abiertos:
-                    abiertos[servicio] = abrir_incidente(servicio)
-                    log(f"{servicio} caído: abierto {abiertos[servicio]}")
-        ABIERTOS.write_text(json.dumps(abiertos))
+            try:
+                revisar(servicio, url, fallos, abiertos)
+            except OSError as error:
+                log(f"Jira no responde ({error}); se reintenta en {INTERVALO_SEGUNDOS} s")
+            ABIERTOS.write_text(json.dumps(abiertos))
         time.sleep(INTERVALO_SEGUNDOS)
 
 

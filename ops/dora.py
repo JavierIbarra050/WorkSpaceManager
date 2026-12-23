@@ -9,10 +9,11 @@ from datetime import datetime, timezone
 
 import jira
 
+SRC = "WorkSpaceManager_FullStack/src"
 CARPETAS = {
-    "identity": "WorkSpaceManager_FullStack/src/Services/Identity",
-    "audit": "WorkSpaceManager_FullStack/src/Services/Audit",
-    "apigateway": "WorkSpaceManager_FullStack/src/Services/ApiGateway",
+    "identity": [f"{SRC}/Services/Identity", f"{SRC}/Shared"],
+    "audit": [f"{SRC}/Services/Audit", f"{SRC}/Shared"],
+    "apigateway": [f"{SRC}/Services/ApiGateway"],
 }
 
 
@@ -56,9 +57,12 @@ def despliegues(repo, desde):
     return sorted(resultado, key=lambda d: d["fin"])
 
 
-def shas_con_cambios(repo, tag, carpeta, desde):
-    commits = github(f"/repos/{repo}/commits", sha=tag, path=carpeta, since=desde.isoformat(), per_page=100)
-    return {c["sha"]: fecha(c["commit"]["author"]["date"]) for c in commits}
+def shas_con_cambios(repo, tag, carpetas, desde):
+    return {
+        c["sha"]: fecha(c["commit"]["author"]["date"])
+        for carpeta in carpetas
+        for c in github(f"/repos/{repo}/commits", sha=tag, path=carpeta, since=desde.isoformat(), per_page=100)
+    }
 
 
 def calcular_lead_time(repo, lista, desde):
@@ -66,11 +70,11 @@ def calcular_lead_time(repo, lista, desde):
     for d in lista:
         if not d["exito"] or d["rollback"]:
             continue
-        carpeta = CARPETAS[d["componente"]]
-        nuevos = shas_con_cambios(repo, d["tag"], carpeta, desde)
+        carpetas = CARPETAS[d["componente"]]
+        nuevos = shas_con_cambios(repo, d["tag"], carpetas, desde)
         anterior = anterior_por_componente.get(d["componente"])
         if anterior:
-            for sha in shas_con_cambios(repo, anterior, carpeta, desde):
+            for sha in shas_con_cambios(repo, anterior, carpetas, desde):
                 nuevos.pop(sha, None)
         if nuevos:
             primero = min(nuevos.values())
@@ -87,7 +91,7 @@ def marcar_fallos(lista, incidencias):
         if not d["exito"]:
             motivos.append("smoke test fallido y rollback automático")
         if f"{d['componente']}-v{d['version']}" in etiquetas_con_fallo:
-            motivos.append("incidente o hotfix en Jira")
+            motivos.append("ticket causa-cambio u hotfix en Jira")
         if siguiente and siguiente["rollback"] and d["exito"]:
             motivos.append("rollback manual posterior")
         d["fallo"] = motivos
@@ -110,11 +114,12 @@ def calcular_mttr(incidentes):
 
 
 def informe(lista, incidentes):
-    exitos = [d for d in lista if d["exito"]]
+    versiones = [d for d in lista if not d["rollback"]]
+    exitos = [d for d in versiones if d["exito"]]
     por_semana = Counter(d["fin"].strftime("%G-S%V") for d in exitos)
     por_mes = Counter(d["fin"].strftime("%Y-%m") for d in exitos)
     lead_times = [d["lead_time_h"] for d in exitos if "lead_time_h" in d]
-    fallidos = [d for d in lista if d["fallo"]]
+    fallidos = [d for d in versiones if d["fallo"]]
     recuperados = [i["minutos"] for i in incidentes if i["minutos"] is not None]
 
     print("## Métricas DORA de producción\n")
@@ -122,8 +127,8 @@ def informe(lista, incidentes):
     print(f"| Frecuencia de despliegue | {len(exitos)} despliegues correctos; "
           f"por semana: {dict(por_semana)}; por mes: {dict(por_mes)} |")
     print(f"| Lead time for changes (mediana) | {statistics.median(lead_times) if lead_times else '-'} h |")
-    print(f"| Change failure rate | {len(fallidos)}/{len(lista)} = "
-          f"{round(100 * len(fallidos) / len(lista), 1) if lista else 0} % |")
+    print(f"| Change failure rate | {len(fallidos)}/{len(versiones)} = "
+          f"{round(100 * len(fallidos) / len(versiones), 1) if versiones else 0} % |")
     print(f"| MTTR (media) | {round(statistics.mean(recuperados), 1) if recuperados else '-'} min "
           f"({len(recuperados)} incidentes resueltos) |")
 
@@ -152,7 +157,7 @@ def main():
     lista = despliegues(opciones.repo, desde)
     calcular_lead_time(opciones.repo, lista, desde)
     jql_fecha = f'created >= "{desde:%Y-%m-%d}"'
-    con_fallo = jira.buscar(f"project = {jira.PROYECTO} AND labels in (incidente, hotfix) AND {jql_fecha}", ["labels"])
+    con_fallo = jira.buscar(f"project = {jira.PROYECTO} AND labels in ('causa-cambio', hotfix) AND {jql_fecha}", ["labels"])
     marcar_fallos(lista, con_fallo)
     incidentes = calcular_mttr(jira.buscar(
         f"project = {jira.PROYECTO} AND labels = incidente AND {jql_fecha} ORDER BY created",

@@ -9,6 +9,10 @@ permissions:
   contents: read
   deployments: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   metricas:
     runs-on: [self-hosted, wsm-prod]
@@ -16,6 +20,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: ops
+      - name: Probar el cálculo con despliegues de ejemplo
+        run: python3 -m unittest discover -s ops -v
       - name: Calcular las métricas DORA desde GitHub y Jira
         env:
           GITHUB_TOKEN: ${{ github.token }}
