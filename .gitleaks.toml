@@ -14,3 +14,11 @@ description = "Clave de firma JWT en un fichero de configuración"
 regex = '''(?i)"secret"\s*:\s*"([^"]{16,})"'''
 secretGroup = 1
 keywords = ["secret"]
+
+[[rules]]
+id = "config-password"
+description = "Contraseña en un fichero de configuración"
+regex = '''(?i)(?:password|pwd)["']?\s*:\s*["']?([^\s"'$<{]{6,})'''
+path = '''(?i)\.(ya?ml|json|env)$'''
+secretGroup = 1
+keywords = ["password", "pwd"]

@@ -16,6 +16,9 @@ on:
         type: string
         default: ""
 
+permissions:
+  contents: read
+
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -46,6 +49,10 @@ jobs:
       - name: Buscar paquetes con vulnerabilidades conocidas
         run: |
           dotnet list ${{ inputs.carpeta }} package --vulnerable --include-transitive | tee vulnerables.txt
+          if ! grep -q "https://api.nuget.org/v3/index.json" vulnerables.txt; then
+            echo "::error::No se ha consultado nuget.org, así que el resultado no es fiable"
+            exit 1
+          fi
           if grep -q "has the following vulnerable packages" vulnerables.txt; then
             echo "::error::${{ inputs.componente }} usa paquetes con vulnerabilidades conocidas"
             exit 1

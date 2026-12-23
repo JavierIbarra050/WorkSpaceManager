@@ -21,4 +21,14 @@ public class AuditApiTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("Alive", await response.Content.ReadAsStringAsync());
     }
+
+    [Theory]
+    [InlineData("/api/audit/logs")]
+    [InlineData("/api/audit/statistics")]
+    public async Task AuditData_WithoutToken_ReturnsUnauthorized(string path)
+    {
+        var response = await _client.GetAsync(path);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
 }

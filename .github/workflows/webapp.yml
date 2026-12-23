@@ -1,0 +1,98 @@
+name: webapp
+
+on:
+  push:
+    branches: [master, develop, "feature/**"]
+    paths:
+      - "WorkSpaceManager_FullStack/src/WebApp/**"
+      - ".github/workflows/webapp.yml"
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: WorkSpaceManager_FullStack/src/WebApp
+
+jobs:
+  compilacion:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: WorkSpaceManager_FullStack/src/WebApp/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+
+  dependencias-vulnerables:
+    needs: compilacion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: WorkSpaceManager_FullStack/src/WebApp/package-lock.json
+      - run: npm audit --audit-level=high
+
+  pruebas-unitarias:
+    needs: compilacion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: WorkSpaceManager_FullStack/src/WebApp/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run test:unit
+
+  pruebas-integracion:
+    needs: compilacion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: WorkSpaceManager_FullStack/src/WebApp/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run test:integration
+
+  sbom:
+    needs: compilacion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        id: syft
+      - name: Generar el SBOM a partir de package-lock.json
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          "$SYFT" scan dir:. -o "spdx-json=$RUNNER_TEMP/webapp.spdx.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webapp.spdx.json
+          path: ${{ runner.temp }}/webapp.spdx.json
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - name: Comparar con el SBOM de la rama de destino
+        if: github.event_name == 'pull_request'
+        working-directory: .
+        env:
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          "$SYFT" scan dir:base/WorkSpaceManager_FullStack/src/WebApp -o "spdx-json=$RUNNER_TEMP/anterior.spdx.json"
+          jq -s . "$RUNNER_TEMP/anterior.spdx.json" "$RUNNER_TEMP/webapp.spdx.json" | python3 ops/sbom_diff.py webapp | tee -a "$GITHUB_STEP_SUMMARY"

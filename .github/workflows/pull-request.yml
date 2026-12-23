@@ -30,7 +30,7 @@ jobs:
 
   calidad:
     needs: cambios
-    if: needs.cambios.outputs.componentes != '[]'
+    if: github.base_ref == 'develop' && needs.cambios.outputs.componentes != '[]'
     uses: ./.github/workflows/calidad.yml
     secrets: inherit
 
@@ -59,9 +59,14 @@ jobs:
     if: contains(fromJSON(needs.cambios.outputs.componentes), 'space')
     uses: ./.github/workflows/space.yml
 
+  webapp:
+    needs: cambios
+    if: contains(fromJSON(needs.cambios.outputs.componentes), 'webapp')
+    uses: ./.github/workflows/webapp.yml
+
   puerta:
     if: always()
-    needs: [cambios, seguridad, calidad, identity, audit, apigateway, booking, space]
+    needs: [cambios, seguridad, calidad, identity, audit, apigateway, booking, space, webapp]
     runs-on: ubuntu-latest
     steps:
       - name: Exigir que no haya fallado ningún control

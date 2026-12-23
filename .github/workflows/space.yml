@@ -11,11 +11,14 @@ on:
       - ".github/workflows/servicio-dotnet.yml"
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     uses: ./.github/workflows/servicio-dotnet.yml
     with:
       componente: space
       carpeta: WorkSpaceManager_FullStack/src/Services/SpaceManagementService
-      tests-unitarios: ""
-      tests-integracion: ""
+      tests-unitarios: "WorkSpaceManager_FullStack/tests/SpaceManagementService.UnitTests"
+      tests-integracion: "WorkSpaceManager_FullStack/tests/SpaceManagementService.IntegrationTests"

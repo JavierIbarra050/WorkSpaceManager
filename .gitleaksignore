@@ -42,3 +42,6 @@
 869384e0546e8e66d9b2bd31201ebe7425518a65:WorkSpaceManager_FullStack/src/Services/Audit/appsettings.json:jwt-secret-config:14
 869384e0546e8e66d9b2bd31201ebe7425518a65:WorkSpaceManager_FullStack/src/Services/Identity/appsettings.json:connection-string-password:11
 869384e0546e8e66d9b2bd31201ebe7425518a65:WorkSpaceManager_FullStack/src/Services/Identity/appsettings.json:jwt-secret-config:14
+3c1cf60c8b2b2eb1c8ee00bc26d0bc2364338206:Keycloak_Implementation/Configuration/docker-compose.yml:config-password:11
+3c1cf60c8b2b2eb1c8ee00bc26d0bc2364338206:Keycloak_Implementation/Configuration/docker-compose.yml:config-password:33
+023dd2d07aece671b785883cc3a200c5867db36a:.github/workflows/ci.yml:config-password:25

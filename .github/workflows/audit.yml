@@ -11,6 +11,9 @@ on:
       - ".github/workflows/servicio-dotnet.yml"
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     uses: ./.github/workflows/servicio-dotnet.yml

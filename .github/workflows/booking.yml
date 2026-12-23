@@ -11,11 +11,14 @@ on:
       - ".github/workflows/servicio-dotnet.yml"
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     uses: ./.github/workflows/servicio-dotnet.yml
     with:
       componente: booking
       carpeta: WorkSpaceManager_FullStack/src/Services/BookingService
-      tests-unitarios: ""
-      tests-integracion: ""
+      tests-unitarios: "WorkSpaceManager_FullStack/tests/BookingService.UnitTests"
+      tests-integracion: "WorkSpaceManager_FullStack/tests/BookingService.IntegrationTests"

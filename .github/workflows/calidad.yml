@@ -17,9 +17,18 @@ env:
 
 jobs:
   sonarqube-cloud:
-    if: vars.SONAR_PROJECT != ''
     runs-on: ubuntu-latest
     steps:
+      - name: Comprobar que SonarQube Cloud está configurado
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORG: ${{ vars.SONAR_ORG }}
+          SONAR_PROJECT: ${{ vars.SONAR_PROJECT }}
+        run: |
+          if [ -z "$SONAR_TOKEN" ] || [ -z "$SONAR_ORG" ] || [ -z "$SONAR_PROJECT" ]; then
+            echo "::error::Faltan SONAR_TOKEN, SONAR_ORG o SONAR_PROJECT"
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -36,6 +45,16 @@ jobs:
           pip install --quiet --only-binary :all: coverage==7.18.0
           coverage run --source=ops -m unittest discover -s ops
           coverage xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: WorkSpaceManager_FullStack/src/WebApp/package-lock.json
+      - name: Cobertura de la WebApp
+        working-directory: WorkSpaceManager_FullStack/src/WebApp
+        run: |
+          npm ci --ignore-scripts
+          npm run test:coverage
       - name: Análisis estático, clean code y quality gate
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -49,7 +68,8 @@ jobs:
             /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml" \
             /d:sonar.python.version=3 \
             /d:sonar.python.coverage.reportPaths=coverage.xml \
-            /d:sonar.coverage.exclusions="ops/test_*.py" \
+            /d:sonar.javascript.lcov.reportPaths=WorkSpaceManager_FullStack/src/WebApp/coverage/lcov.info \
+            /d:sonar.coverage.exclusions="ops/test_*.py,**/WebApp/tests/**,**/WebApp/vite.config.ts,**/WebApp/src/index.tsx" \
             /d:sonar.qualitygate.wait=true
           dotnet build WorkSpaceManager.sln -c Release
           for t in WorkSpaceManager_FullStack/tests/*/; do

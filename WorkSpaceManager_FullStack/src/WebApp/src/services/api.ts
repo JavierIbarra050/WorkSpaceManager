@@ -1,7 +1,7 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 
 // API Configuration
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000';
+const API_BASE_URL = import.meta.env.REACT_APP_API_URL || 'http://localhost:5000';
 
 // Create axios instance
 const apiClient: AxiosInstance = axios.create({
