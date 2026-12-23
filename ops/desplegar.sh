@@ -55,12 +55,15 @@ EOF
 }
 
 echo "Desplegando $COMPONENTE $VERSION en el puerto $PUERTO"
+rm -rf "$BASE/nueva"
+mkdir "$BASE/nueva"
+tar xzf "$PAQUETE" -C "$BASE/nueva"
+echo "$VERSION" > "$BASE/nueva/VERSION"
+
 parar
 rm -rf "$BASE/anterior"
 [ -d "$BASE/actual" ] && mv "$BASE/actual" "$BASE/anterior"
-mkdir "$BASE/actual"
-tar xzf "$PAQUETE" -C "$BASE/actual"
-echo "$VERSION" > "$BASE/actual/VERSION"
+mv "$BASE/nueva" "$BASE/actual"
 (cd "$BASE/actual" && arrancar)
 
 if responde && vivo; then
@@ -70,8 +73,10 @@ fi
 
 echo "::error::Smoke test fallido en $COMPONENTE $VERSION"
 parar
+rm -rf "$BASE/fallida"
+mv "$BASE/actual" "$BASE/fallida"
 if [ -d "$BASE/anterior" ]; then
-  rm -rf "$BASE/fallida" && mv "$BASE/actual" "$BASE/fallida" && mv "$BASE/anterior" "$BASE/actual"
+  mv "$BASE/anterior" "$BASE/actual"
   (cd "$BASE/actual" && arrancar)
   if responde && vivo; then
     echo "Rollback automático a $(cat "$BASE/actual/VERSION")"
