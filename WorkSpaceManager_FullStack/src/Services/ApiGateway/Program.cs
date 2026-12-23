@@ -129,6 +129,9 @@ app.MapGet("/", () => Results.Ok(new
     documentation = "Refer to individual service Swagger documentation"
 }));
 
+app.UseRouting();
+app.UseEndpoints(_ => { });
+
 // Use Ocelot
 await app.UseOcelot();
 
@@ -136,3 +139,5 @@ Console.WriteLine("API Gateway started successfully");
 Console.WriteLine($"Listening on: {builder.Configuration["Urls"] ?? "http://localhost:5000"}");
 
 app.Run();
+
+public partial class Program { }
