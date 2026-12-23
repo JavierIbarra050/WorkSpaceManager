@@ -27,17 +27,17 @@ command -v gitleaks > /dev/null || instalar_gitleaks
 gitleaks git --no-banner --redact --config .gitleaks.toml --report-path "$SALIDA/gitleaks.json"
 
 paso "Pruebas unitarias"
-for proyecto in "$FULLSTACK"/tests/*.UnitTests; do dotnet test "$proyecto" -c Release -v quiet; done
+for proyecto in "$FULLSTACK"/tests/*.UnitTests; do dotnet test "$proyecto" -c Release -v quiet -p:NoWarn=NETSDK1188; done
 
 paso "Pruebas de integración"
-for proyecto in "$FULLSTACK"/tests/*.IntegrationTests; do dotnet test "$proyecto" -c Release -v quiet; done
+for proyecto in "$FULLSTACK"/tests/*.IntegrationTests; do dotnet test "$proyecto" -c Release -v quiet -p:NoWarn=NETSDK1188; done
 
 paso "SBOM"
 for servicio in "$FULLSTACK"/src/Services/*/; do
   nombre=$(basename "$servicio")
   dotnet publish "$servicio" -c Release -v quiet -o "$SALIDA/$nombre"
   syft scan "dir:$SALIDA/$nombre" -q -o "spdx-json=$SALIDA/$nombre.spdx.json"
-  echo "$nombre: $(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["packages"]))' "$SALIDA/$nombre.spdx.json") paquetes"
+  echo "$nombre: $(PYTHONPATH=ops python3 -c 'import sys, sbom_diff; print(len(sbom_diff.paquetes(sys.argv[1])))' "$SALIDA/$nombre.spdx.json") paquetes"
 done
 
 paso "Code churn"

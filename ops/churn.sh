@@ -3,6 +3,7 @@ set -euo pipefail
 
 DIAS=${1:-30}
 SRC=WorkSpaceManager_FullStack/src
+SIN_GENERADOS=":(exclude)*package-lock.json"
 
 declare -A COMPONENTES=(
   [identity]=$SRC/Services/Identity
@@ -25,8 +26,8 @@ echo "| Componente | Commits | Líneas añadidas | Líneas borradas | Churn | Fi
 echo "|---|---|---|---|---|---|"
 for c in $(printf '%s\n' "${!COMPONENTES[@]}" | sort); do
   ruta=${COMPONENTES[$c]}
-  commits=$(git rev-list --count --since="$DIAS days ago" HEAD -- "$ruta")
-  IFS='|' read -r anadidas borradas <<< "$(lineas_cambiadas --since="$DIAS days ago" -- "$ruta")"
-  top=$(git log --since="$DIAS days ago" --name-only --format= -- "$ruta" | sort | uniq -c | sort -rn | awk 'NR==1 { print $2 " (" $1 ")" }')
+  commits=$(git rev-list --count --since="$DIAS days ago" HEAD -- "$ruta" "$SIN_GENERADOS")
+  IFS='|' read -r anadidas borradas <<< "$(lineas_cambiadas --since="$DIAS days ago" -- "$ruta" "$SIN_GENERADOS")"
+  top=$(git log --since="$DIAS days ago" --name-only --format= -- "$ruta" "$SIN_GENERADOS" | sort | uniq -c | sort -rn | awk 'NR==1 { print $2 " (" $1 ")" }')
   echo "| $c | $commits | $anadidas | $borradas | $((anadidas + borradas)) | ${top:--} |"
 done
