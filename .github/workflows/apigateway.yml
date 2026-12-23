@@ -1,0 +1,24 @@
+name: apigateway
+
+on:
+  push:
+    branches: [master, develop, "feature/**"]
+    paths:
+      - "WorkSpaceManager_FullStack/src/Services/ApiGateway/**"
+      - "WorkSpaceManager_FullStack/src/Shared/**"
+      - "WorkSpaceManager_FullStack/tests/*ApiGateway*/**"
+      - ".github/workflows/apigateway.yml"
+      - ".github/workflows/servicio-dotnet.yml"
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/servicio-dotnet.yml
+    with:
+      componente: apigateway
+      carpeta: WorkSpaceManager_FullStack/src/Services/ApiGateway
+      tests-unitarios: ""
+      tests-integracion: "WorkSpaceManager_FullStack/tests/ApiGateway.IntegrationTests"

@@ -1,0 +1,24 @@
+name: audit
+
+on:
+  push:
+    branches: [master, develop, "feature/**"]
+    paths:
+      - "WorkSpaceManager_FullStack/src/Services/Audit/**"
+      - "WorkSpaceManager_FullStack/src/Shared/**"
+      - "WorkSpaceManager_FullStack/tests/*AuditService*/**"
+      - ".github/workflows/audit.yml"
+      - ".github/workflows/servicio-dotnet.yml"
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/servicio-dotnet.yml
+    with:
+      componente: audit
+      carpeta: WorkSpaceManager_FullStack/src/Services/Audit
+      tests-unitarios: ""
+      tests-integracion: "WorkSpaceManager_FullStack/tests/AuditService.IntegrationTests"

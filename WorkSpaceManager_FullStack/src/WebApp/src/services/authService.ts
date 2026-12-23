@@ -1,9 +1,9 @@
 import axios from 'axios';
 import { jwtDecode } from 'jwt-decode';
 
-const KEYCLOAK_URL = process.env.REACT_APP_KEYCLOAK_URL || 'http://localhost:8080';
-const REALM = process.env.REACT_APP_KEYCLOAK_REALM || 'alpha-bank-realm';
-const CLIENT_ID = process.env.REACT_APP_KEYCLOAK_CLIENT_ID || 'workspace-manager-web';
+const KEYCLOAK_URL = import.meta.env.REACT_APP_KEYCLOAK_URL || 'http://localhost:8080';
+const REALM = import.meta.env.REACT_APP_KEYCLOAK_REALM || 'alpha-bank-realm';
+const CLIENT_ID = import.meta.env.REACT_APP_KEYCLOAK_CLIENT_ID || 'workspace-manager-web';
 
 interface TokenResponse {
   access_token: string;
