@@ -40,6 +40,21 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet tool install --global dotnet-sonarscanner
+      - name: Cobertura de los scripts de ops
+        run: |
+          pip install --quiet coverage==7.6.10
+          coverage run --source=ops -m unittest discover -s ops
+          coverage xml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: WorkSpaceManager_FullStack/src/WebApp/package-lock.json
+      - name: Cobertura de la WebApp
+        working-directory: WorkSpaceManager_FullStack/src/WebApp
+        run: |
+          npm ci
+          npx vitest run --coverage
       - name: Análisis estático, clean code y quality gate
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -51,6 +66,10 @@ jobs:
             /d:sonar.host.url=https://sonarcloud.io \
             /d:sonar.token="$SONAR_TOKEN" \
             /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml" \
+            /d:sonar.python.version=3 \
+            /d:sonar.python.coverage.reportPaths=coverage.xml \
+            /d:sonar.javascript.lcov.reportPaths=WorkSpaceManager_FullStack/src/WebApp/coverage/lcov.info \
+            /d:sonar.coverage.exclusions="ops/test_*.py,**/WebApp/tests/**,**/WebApp/vite.config.ts,**/WebApp/src/index.tsx" \
             /d:sonar.qualitygate.wait=true
           dotnet build WorkSpaceManager.sln -c Release
           for t in WorkSpaceManager_FullStack/tests/*/; do
