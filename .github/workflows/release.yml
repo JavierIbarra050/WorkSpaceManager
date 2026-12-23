@@ -104,7 +104,7 @@ jobs:
         if: github.event_name == 'push'
         run: |
           if [ "$COMPONENTE" = webapp ]; then
-            (cd "$CARPETA" && npm version "$VERSION" --no-git-tag-version --allow-same-version && npm ci && npm run build)
+            (cd "$CARPETA" && npm version "$VERSION" --no-git-tag-version --allow-same-version && npm ci --ignore-scripts && npm run build)
             mv "$CARPETA/dist" publicado
           else
             dotnet publish "$CARPETA" -c Release -p:Version="$VERSION" -o publicado
